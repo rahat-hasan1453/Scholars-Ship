@@ -202,10 +202,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     requireLogin(reason);
     return true;
   };
-  const setActiveNavTab = (tab: NavTab) => {
-    if (GUEST_LOCKED_TABS.includes(tab) && blockedForGuest('Log in to see your pipeline, saved items and profile.')) return;
-    setTab(tab);
-  };
+  // Stable identity: the home page re-applies ?tab= whenever this changes
+  const setActiveNavTab = useCallback(
+    (tab: NavTab) => {
+      if (GUEST_LOCKED_TABS.includes(tab) && guest.current) return requireLogin('Log in to see your pipeline, saved items and profile.');
+      setTab(tab);
+    },
+    [requireLogin],
+  );
   /** While the first load is in flight, local changes are recorded and re-applied on top of the loaded data */
   const loading = useRef(false);
   const pending = useRef<Record<ListKey, Updater<unknown[]>[]>>({ applications: [], outreach: [], opportunities: [], professors: [], papers: [] });
