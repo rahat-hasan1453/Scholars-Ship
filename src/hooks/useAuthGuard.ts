@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
-// Sends signed-out users to /login and unfinished profiles to /onboarding
+// Signed-out visitors browse as guests; signed-in users with an unfinished profile go to /onboarding
 export function useAuthGuard() {
   const router = useRouter();
 
@@ -11,9 +11,7 @@ export function useAuthGuard() {
     fetch('/api/auth/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!data?.authenticated) {
-          router.replace('/login');
-        } else if (!data.user?.onboardingCompleted) {
+        if (data?.authenticated && !data.user?.onboardingCompleted) {
           router.replace('/onboarding');
         }
       })

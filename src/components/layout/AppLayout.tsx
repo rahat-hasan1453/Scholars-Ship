@@ -52,6 +52,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     opportunities, 
     outreachRecords, 
     setIsOnboardingOpen,
+    isGuest,
   } = useApp();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   // Desktop only: icon-only sidebar (Figma Sidebar "Close" 295:6104), remembered across visits
@@ -245,7 +246,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                     {profile.name || profile.email}
                   </span>
                   <span className="text-xs italic text-[#64748B] leading-tight mt-0.5">
-                    {profile.degreeLevel || 'Masters'} • {profile.specializations?.[0] || 'UX & HCI'}
+                    {isGuest ? 'Log in to save & track' : `${profile.degreeLevel || 'Masters'} • ${profile.specializations?.[0] || 'UX & HCI'}`}
                   </span>
                 </div>
               </button>

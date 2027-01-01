@@ -55,6 +55,7 @@ export function PasswordLogin() {
             isLoading={isGoogleLoading}
           />
           <AuthFooterLink prompt="Don’t have an account?" href="/signup" label="Sign up now!" />
+          <AuthFooterLink prompt="Just looking?" href="/" label="Continue as guest" />
         </>
       }
     >
