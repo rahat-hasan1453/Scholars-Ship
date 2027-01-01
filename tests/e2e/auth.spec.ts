@@ -122,10 +122,10 @@ test.describe('Passwordless sign-in', () => {
 });
 
 test.describe('Route protection', () => {
-  test('signed-out visitor to / and /onboarding is sent to /login', async ({ page }) => {
+  test('signed-out visitor can browse / as a guest, but /onboarding is sent to /login', async ({ page }) => {
     await installFakeBackend(page);
     await page.goto('/');
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/$/);
     await page.goto('/onboarding');
     await expect(page).toHaveURL(/\/login$/);
   });

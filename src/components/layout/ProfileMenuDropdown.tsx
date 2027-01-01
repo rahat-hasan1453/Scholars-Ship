@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { BriefcaseBusiness, LifeBuoy, type LucideIcon } from 'lucide-react';
+import { BriefcaseBusiness, LifeBuoy, LogIn, type LucideIcon } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { UserAvatar } from '@/components/UserAvatar';
 
@@ -67,13 +67,21 @@ const MenuItem: React.FC<{ icon: string | LucideIcon; label: string; onClick: ()
 
 // Figma: "Dropdown Menu" (node 282:5856)
 export const ProfileMenuDropdown: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const { profile, setActiveNavTab } = useApp();
+  const { profile, setActiveNavTab, isGuest } = useApp();
 
   const go = (view?: ProfileViewRequest) => {
     if (view) requestProfileView(view);
     setActiveNavTab('profile');
     onClose();
   };
+
+  if (isGuest) {
+    return (
+      <div role="menu" className="absolute right-0 top-full z-50 mt-2 flex w-max min-w-[197px] flex-col rounded-[10px] border border-[#e1e8f0] bg-white p-[4px] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1)]">
+        <MenuItem icon={LogIn} label="Log in / Sign up" onClick={() => (window.location.href = '/login')} />
+      </div>
+    );
+  }
 
   return (
     <div

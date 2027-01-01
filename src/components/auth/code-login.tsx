@@ -6,6 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/shadcn/button';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/shadcn/input-otp';
 import {
+  AuthFooterLink,
   AuthHeading,
   AuthInput,
   AuthLayout,
@@ -141,12 +142,15 @@ export function CodeLogin() {
   return (
     <AuthLayout
       footer={
-        <GoogleButton
-          caption={step === 'email' ? 'Or continue with' : undefined}
-          onClick={handleGoogleAuth}
-          disabled={isGoogleLoading || isSending || isVerifying}
-          isLoading={isGoogleLoading}
-        />
+        <>
+          <GoogleButton
+            caption={step === 'email' ? 'Or continue with' : undefined}
+            onClick={handleGoogleAuth}
+            disabled={isGoogleLoading || isSending || isVerifying}
+            isLoading={isGoogleLoading}
+          />
+          {step === 'email' && <AuthFooterLink prompt="Just looking?" href="/" label="Continue as guest" />}
+        </>
       }
     >
       {step === 'email' ? (

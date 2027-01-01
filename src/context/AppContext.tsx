@@ -6,6 +6,7 @@ import { apiFetch, ApiError, newId } from '@/lib/apiClient';
 import { initialsAvatar } from '@/lib/initialsAvatar';
 import { DEMO_RECORD_IDS, IMPORT_DONE_KEY, LEGACY_EXTRA_KEYS, LEGACY_STORAGE_KEYS } from '@/lib/legacyStorage';
 import confetti from 'canvas-confetti';
+import { LoginPrompt } from '@/components/LoginPrompt';
 
 export type BookmarkKind = 'opportunities' | 'professors' | 'papers';
 
@@ -70,9 +71,17 @@ interface AppContextType {
   setBookmark: (kind: BookmarkKind, id: string, saved: boolean) => void;
   globalSearchQuery: string;
   setGlobalSearchQuery: (q: string) => void;
-  activeNavTab: 'opportunities' | 'scholarships' | 'professors' | 'research' | 'tracker' | 'saved' | 'profile';
-  setActiveNavTab: (tab: 'opportunities' | 'scholarships' | 'professors' | 'research' | 'tracker' | 'saved' | 'profile') => void;
+  activeNavTab: NavTab;
+  /** Personal tabs (tracker, saved, profile) ask a guest to log in instead of opening */
+  setActiveNavTab: (tab: NavTab) => void;
+  /** True once we know the visitor is not signed in: they can browse everything but saving asks them to log in */
+  isGuest: boolean;
+  /** Opens the "Log in to continue" dialog with a one-line reason */
+  requireLogin: (reason: string) => void;
 }
+
+type NavTab = 'opportunities' | 'scholarships' | 'professors' | 'research' | 'tracker' | 'saved' | 'profile';
+const GUEST_LOCKED_TABS: NavTab[] = ['tracker', 'saved', 'profile'];
 
 function reorderById<T extends { id: string }>(list: T[], orderedIds: string[]): T[] {
   const rank = new Map(orderedIds.map((id, i) => [id, i]));
@@ -169,7 +178,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSyncingOpportunities, setIsSyncingOpportunities] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
-  const [activeNavTab, setActiveNavTab] = useState<'opportunities' | 'scholarships' | 'professors' | 'research' | 'tracker' | 'saved' | 'profile'>('opportunities');
+  const [activeNavTab, setTab] = useState<NavTab>('opportunities');
+  const [isGuest, setIsGuest] = useState(false);
+  const [loginReason, setLoginReason] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
   // ---------------------------------------------------------------------------
@@ -182,6 +193,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [applications, outreachRecords, profile, savedPaperIds, savedOpportunityIds, savedProfessorIds]);
 
   const signedIn = useRef(false);
+  /** Set once /api/auth/me says nobody is signed in */
+  const guest = useRef(false);
+  const requireLogin = useCallback((reason: string) => setLoginReason(reason), []);
+  /** True (and asks to log in) for a guest; every save/track action starts with this */
+  const blockedForGuest = (reason: string) => {
+    if (!guest.current) return false;
+    requireLogin(reason);
+    return true;
+  };
+  const setActiveNavTab = (tab: NavTab) => {
+    if (GUEST_LOCKED_TABS.includes(tab) && blockedForGuest('Log in to see your pipeline, saved items and profile.')) return;
+    setTab(tab);
+  };
   /** While the first load is in flight, local changes are recorded and re-applied on top of the loaded data */
   const loading = useRef(false);
   const pending = useRef<Record<ListKey, Updater<unknown[]>[]>>({ applications: [], outreach: [], opportunities: [], professors: [], papers: [] });
@@ -382,6 +406,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 setIsOnboardingOpen(true);
               }
               void loadUserData();
+            } else if (data && !data.authenticated) {
+              guest.current = true;
+              setIsGuest(true);
             }
           })
           .catch(() => {});
@@ -469,6 +496,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const saveScholarshipToTracker = (scholarship: Scholarship, initialStatus: ApplicationStatus = 'Wishlist') => {
+    if (blockedForGuest('Log in to track this scholarship in your pipeline.')) return;
     if (latest.current.applications.some((a) => a.scholarshipId === scholarship.id)) return;
 
     const newApp: Application = {
@@ -614,6 +642,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const createOutreach = (record: OutreachRecord, isDuplicate: (r: OutreachRecord) => boolean) => {
+    if (blockedForGuest('Log in to track this professor in your outreach.')) return false;
     if (latest.current.outreachRecords.some(isDuplicate)) return false;
     const rollback = restoreOutreach(record.id);
     local<OutreachRecord>('outreach', (prev) => (prev.some(isDuplicate) ? prev : [record, ...prev]));
@@ -647,7 +676,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const saveOpportunityToOutreach = (opp: HiringOpportunity, status: OutreachStatus = 'Prospect') => {
-    createOutreach(
+    const created = createOutreach(
       {
         id: newId(),
         opportunityId: opp.id,
@@ -664,7 +693,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       (r) => r.opportunityId === opp.id,
     );
-    confetti({
+    if (created) confetti({
       particleCount: 35,
       spread: 60,
       origin: { y: 0.8 },
@@ -733,6 +762,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Bookmarks (opportunities, professors, papers; scholarships are saved by tracking them)
 
   const setBookmark = (kind: BookmarkKind, id: string, saved: boolean) => {
+    if (blockedForGuest('Log in to bookmark items and find them later.')) return;
     local<string>(kind, setMembership(id, saved));
     sync(
       `bookmark:${kind}:${id}`,
@@ -874,9 +904,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setGlobalSearchQuery,
         activeNavTab,
         setActiveNavTab,
+        isGuest,
+        requireLogin,
       }}
     >
       {children}
+      <LoginPrompt reason={loginReason} onClose={() => setLoginReason(null)} />
       {syncError && (
         <div
           role="status"
